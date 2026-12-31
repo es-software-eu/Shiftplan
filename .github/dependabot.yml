@@ -21,6 +21,8 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # A new Prettier may format files differently and then fails the format check.
+      - dependency-name: "prettier"
     groups:
       npm-patch-minor:
         applies-to: version-updates
