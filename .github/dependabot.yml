@@ -14,18 +14,31 @@ updates:
       prefix: "chore"
       prefix-development: "chore"
       include: "scope"
+    # New releases wait a week, security updates do not.
+    cooldown:
+      default-days: 7
+    # Majors move by hand, one at a time. Security updates are not affected by this.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # A new Prettier may format files differently and then fails the format check.
+      - dependency-name: "prettier"
     groups:
       npm-patch-minor:
+        applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - "patch"
           - "minor"
-      npm-major:
+      # One PR for all security fixes: single ones conflict in package-lock.json.
+      npm-security:
+        applies-to: security-updates
         patterns:
           - "*"
         update-types:
-          - "major"
+          - "patch"
+          - "minor"
 
   - package-ecosystem: "docker"
     directory: "/"

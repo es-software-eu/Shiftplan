@@ -18,8 +18,7 @@ const index = computed(() => sections.value.findIndex((section) => section.id ==
 <template>
   <section :id="id">
     <h3>
-      <span>{{ index + 1 }}</span
-      >{{ sections[index]!.title }}
+      <span>{{ index + 1 }}</span>{{ sections[index]!.title }}
     </h3>
     <slot />
   </section>

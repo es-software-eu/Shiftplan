@@ -8,16 +8,23 @@ on:
     types: [completed]
 
 permissions:
-  actions: read
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 jobs:
+  # Workflow updates are left out: on pull_request the new action version would already
+  # run here with a write token, before anyone has looked at it.
   mark-safe-updates:
     name: Mark safe updates
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !startsWith(github.head_ref, 'dependabot/github_actions/')
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
 
     steps:
       - name: Fetch Dependabot metadata
@@ -61,6 +68,10 @@ jobs:
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success'
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
 
     steps:
       - name: Merge safe Dependabot PRs
@@ -93,5 +104,27 @@ jobs:
               continue
             fi
 
-            gh pr merge "$pr" --repo "$REPO" --squash --delete-branch
+            # GitHub works out mergeability after each merge to master, so wait for it.
+            state=UNKNOWN
+            for _ in 1 2 3 4 5 6; do
+              state=$(gh pr view "$pr" --repo "$REPO" --json mergeable --jq '.mergeable')
+              [ "$state" != "UNKNOWN" ] && break
+              sleep 5
+            done
+
+            # Dependabot rebases a conflicting PR by itself; its next green CI run ends up here again.
+            if [ "$state" = "CONFLICTING" ]; then
+              echo "PR #$pr conflicts with master. Dependabot rebases it."
+              continue
+            fi
+
+            # Only the commit that CI has checked is merged.
+            gh pr merge "$pr" --repo "$REPO" --squash --delete-branch --match-head-commit "$HEAD_SHA"
+            merged=true
           done
+
+          # A merge with GITHUB_TOKEN starts no push workflows. This run checks master as a whole;
+          # it is no push, so it neither releases nor deploys.
+          if [ "${merged:-false}" = "true" ]; then
+            gh workflow run ci.yml --repo "$REPO" --ref master
+          fi
