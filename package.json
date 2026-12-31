@@ -68,6 +68,11 @@
     "esbuild": true
   },
   "overrides": {
-    "postcss-selector-parser": "^7.1.6"
+    "postcss-selector-parser": "^7.1.6",
+    "tar": "^8.2.1",
+    "@intlify/vue-i18n-extensions": {
+      "vue-i18n": "^11.7.3",
+      "@intlify/shared": "^11.7.3"
+    }
   }
 }
